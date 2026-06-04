@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>IP Info Tool</title>
+    <style>
+        body {
+            background: #0a0c10;
+            font-family: monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: #1a1d24;
+            padding: 30px;
+            border-radius: 16px;
+            width: 500px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        input, button {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            background: #0a0c10;
+            border: 1px solid #333;
+            color: #0f0;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        button {
+            cursor: pointer;
+            background: #2a2e3a;
+        }
+        button:hover {
+            background: #3a3f4b;
+        }
+        #result {
+            background: #000000aa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            color: #0f0;
+            font-size: 13px;
+            border-left: 3px solid #0f0;
+        }
+        .error {
+            color: #f66;
+            border-left-color: #f66;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2 style="color:#0f0; margin-top:0;">🔍 IP Lookup</h2>
+    <input type="text" id="ipInput" placeholder="Enter IP address (IPv4)" value="">
+    <button id="lookupBtn">Lookup</button>
+    <div id="result">Waiting...</div>
+</div>
+
+<script>
+    // Приватные диапазоны IPv4
+    function isPrivateIP(ip) {
+        const parts = ip.split('.').map(Number);
+        if (parts.length !== 4) return false;
+        const first = parts[0];
+        const second = parts[1];
+        // 10.0.0.0/8
+        if (first === 10) return true;
+        // 172.16.0.0/12
+        if (first === 172 && second >= 16 && second <= 31) return true;
+        // 192.168.0.0/16
+        if (first === 192 && second === 168) return true;
+        // 127.0.0.0/8
+        if (first === 127) return true;
+        // 169.254.0.0/16 (link-local)
+        if (first === 169 && second === 254) return true;
+        return false;
+    }
+
+    async function lookupIP(ip) {
+        const resultDiv = document.getElementById('result');
+        resultDiv.innerHTML = '⏳ Fetching...';
+        resultDiv.classList.remove('error');
+
+        // Проверка на приватность
+        if (isPrivateIP(ip)) {
+            resultDiv.innerHTML = `IP: ${ip} (Private)`;
+            resultDiv.classList.add('error');
+            return;
+        }
+
+        // Публичный IP — запрос к ip-api.com
+        try {
+            const url = `http://ip-api.com/json/${ip}?fields=status,country,regionName,city,lat,lon,isp,org,as,mobile,proxy,hosting`;
+            const response = await fetch(url);
+            const data = await response.json();
+
+            if (data.status !== 'success') {
+                resultDiv.innerHTML = `❌ Не удалось получить инфу для IP: ${ip}\nПричина: ${data.message || 'unknown'}`;
+                resultDiv.classList.add('error');
+                return;
+            }
+
+            let output = `🌐 IP: ${ip}\n`;
+            output += `📍 Country: ${data.country}\n`;
+            output += `🏙️ Region/City: ${data.regionName} / ${data.city}\n`;
+            output += `🗺️ Coordinates: ${data.lat}, ${data.lon}\n`;
+            output += `🏢 ISP: ${data.isp}\n`;
+            output += `📡 Organization: ${data.org}\n`;
+            output += `🔢 AS: ${data.as}\n`;
+            output += `📱 Mobile: ${data.mobile ? 'Yes' : 'No'}\n`;
+            output += `🕵️ Proxy/VPN: ${data.proxy ? 'Yes' : 'No'}\n`;
+            output += `☁️ Hosting/DC: ${data.hosting ? 'Yes' : 'No'}\n`;
+            resultDiv.innerHTML = output;
+        } catch (err) {
+            resultDiv.innerHTML = `⚠️ Ошибка запроса: ${err.message}`;
+            resultDiv.classList.add('error');
+        }
+    }
+
+    document.getElementById('lookupBtn').onclick = () => {
+        let ip = document.getElementById('ipInput').value.trim();
+        if (ip === "") {
+            alert("Введи IP-адрес");
+            return;
+        }
+        lookupIP(ip);
+    };
+
+    // Опционально: при загрузке можно подхватить свой публичный IP
+    // Но по заданию — просто инструмент, пусть юзер вводит.
+</script>
+</body>
+</html>
